@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ResumeAI — Smart Resume Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --card: #1a1a28;
+  --border: #2a2a40;
+  --accent: #6c63ff;
+  --accent2: #ff6584;
+  --gold: #ffd700;
+  --text: #e8e8f0;
+  --muted: #8888aa;
+  --success: #4ade80;
+  --white: #ffffff;
+  --shadow: 0 8px 32px rgba(108,99,255,0.15);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* Animated background */
+body::before{
+  content:'';position:fixed;top:0;left:0;width:100%;height:100%;
+  background:radial-gradient(ellipse at 20% 20%,rgba(108,99,255,0.08) 0%,transparent 50%),
+             radial-gradient(ellipse at 80% 80%,rgba(255,101,132,0.06) 0%,transparent 50%);
+  pointer-events:none;z-index:0;
+}
+
+/* Header */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(10,10,15,0.95);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  padding:14px 32px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.logo{font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:900;}
+.logo span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.header-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+
+/* Language selector */
+.lang-select{
+  background:var(--card);border:1px solid var(--border);color:var(--text);
+  padding:7px 12px;border-radius:8px;font-family:'Outfit',sans-serif;font-size:0.82rem;cursor:pointer;
+}
+
+/* Steps nav */
+.steps-nav{
+  display:flex;align-items:center;justify-content:center;gap:0;
+  padding:20px 32px;background:var(--surface);border-bottom:1px solid var(--border);
+  overflow-x:auto;
+}
+.step-item{
+  display:flex;align-items:center;gap:8px;padding:8px 16px;
+  border-radius:30px;cursor:pointer;transition:all 0.2s;white-space:nowrap;
+  font-size:0.82rem;font-weight:500;color:var(--muted);
+}
+.step-item.active{background:var(--accent);color:#fff;}
+.step-item.done{color:var(--success);}
+.step-connector{width:24px;height:1px;background:var(--border);flex-shrink:0;}
+.step-num{
+  width:22px;height:22px;border-radius:50%;background:var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;
+}
+.step-item.active .step-num{background:rgba(255,255,255,0.3);}
+.step-item.done .step-num{background:var(--success);color:#000;}
+
+/* Main layout */
+.workspace{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100vh - 130px);position:relative;z-index:1;}
+.form-panel{padding:32px;overflow-y:auto;max-height:calc(100vh - 130px);border-right:1px solid var(--border);}
+.preview-panel{padding:32px;overflow-y:auto;max-height:calc(100vh - 130px);background:var(--surface);}
+
+/* Step pages */
+.step-page{display:none;animation:fadeSlide 0.3s ease;}
+.step-page.active{display:block;}
+@keyframes fadeSlide{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+
+/* Form styles */
+.section-head{
+  font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;
+  margin-bottom:6px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.section-sub{font-size:0.82rem;color:var(--muted);margin-bottom:24px;}
+.form-group{margin-bottom:16px;}
+label{display:block;font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);margin-bottom:6px;}
+input,textarea,select{
+  width:100%;padding:10px 14px;background:var(--card);border:1.5px solid var(--border);
+  border-radius:10px;color:var(--text);font-family:'Outfit',sans-serif;font-size:0.9rem;
+  transition:border-color 0.2s,box-shadow 0.2s;
+}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,99,255,0.15);}
+textarea{resize:vertical;min-height:80px;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+/* AI Generate button */
+.ai-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;border:none;border-radius:8px;padding:8px 14px;
+  font-family:'Outfit',sans-serif;font-weight:600;font-size:0.8rem;
+  cursor:pointer;transition:all 0.2s;margin-top:4px;
+}
+.ai-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(108,99,255,0.4);}
+.ai-btn.loading{opacity:0.7;cursor:not-allowed;}
+
+/* Skill tags */
+.skill-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.skill-tag{
+  background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.3);
+  color:var(--accent);padding:4px 12px;border-radius:20px;font-size:0.78rem;
+  display:flex;align-items:center;gap:6px;
+}
+.skill-tag button{background:none;border:none;color:var(--accent);cursor:pointer;font-size:0.8rem;padding:0;}
+.skill-input-row{display:flex;gap:8px;margin-bottom:8px;}
+.skill-input-row input{margin:0;}
+
+/* Dynamic sections */
+.dynamic-section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;position:relative;}
+.dynamic-section .remove-btn{
+  position:absolute;top:12px;right:12px;background:rgba(255,101,132,0.15);
+  border:none;color:var(--accent2);border-radius:6px;width:28px;height:28px;
+  cursor:pointer;font-size:0.9rem;display:flex;align-items:center;justify-content:center;
+}
+.add-btn{
+  width:100%;padding:10px;background:transparent;border:1.5px dashed var(--border);
+  border-radius:10px;color:var(--muted);font-family:'Outfit',sans-serif;font-weight:500;
+  cursor:pointer;transition:all 0.2s;font-size:0.85rem;
+}
+.add-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(108,99,255,0.05);}
+
+/* Template cards */
+.template-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;}
+.template-card{
+  border:2px solid var(--border);border-radius:12px;padding:12px;cursor:pointer;
+  transition:all 0.2s;text-align:center;background:var(--card);
+}
+.template-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.template-card.selected{border-color:var(--accent);background:rgba(108,99,255,0.1);}
+.template-preview{height:70px;border-radius:6px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;}
+.template-name{font-size:0.78rem;font-weight:600;color:var(--text);}
+
+/* Buttons */
+.btn{
+  padding:11px 22px;border:none;border-radius:10px;cursor:pointer;
+  font-family:'Outfit',sans-serif;font-weight:600;font-size:0.88rem;
+  transition:all 0.2s;display:inline-flex;align-items:center;gap:6px;
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:var(--shadow);}
+.btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border);}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+.btn-success{background:linear-gradient(135deg,#4ade80,#22c55e);color:#000;}
+.btn-danger{background:linear-gradient(135deg,var(--accent2),#ff4757);color:#fff;}
+.nav-buttons{display:flex;justify-content:space-between;margin-top:28px;gap:10px;}
+
+/* Download dropdown */
+.dl-wrap{position:relative;display:inline-block;}
+.dl-menu{
+  position:absolute;top:calc(100%+6px);right:0;background:var(--card);
+  border:1px solid var(--border);border-radius:12px;min-width:200px;
+  z-index:200;display:none;overflow:hidden;box-shadow:var(--shadow);
+}
+.dl-menu.open{display:block;animation:fadeSlide 0.15s ease;}
+.dl-item{
+  padding:11px 16px;cursor:pointer;display:flex;align-items:center;gap:10px;
+  font-size:0.85rem;transition:background 0.12s;
+}
+.dl-item:hover{background:rgba(108,99,255,0.1);}
+.dl-ext{font-family:'JetBrains Mono',monospace;font-size:0.7rem;background:var(--border);padding:2px 6px;border-radius:4px;color:var(--muted);}
+
+/* ══ RESUME TEMPLATES ══ */
+.resume-wrap{background:#fff;color:#111;min-height:600px;border-radius:8px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,0.4);font-family:'Outfit',sans-serif;}
+
+/* Template 1: Modern */
+.tpl-modern .resume-header{padding:28px 32px;display:flex;align-items:center;gap:20px;}
+.tpl-modern .avatar{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:700;color:#fff;flex-shrink:0;}
+.tpl-modern .header-info h1{font-family:'Playfair Display',serif;font-size:1.6rem;margin-bottom:2px;color:#fff;}
+.tpl-modern .header-info p{font-size:0.85rem;color:rgba(255,255,255,0.8);}
+.tpl-modern .contact-bar{display:flex;flex-wrap:wrap;gap:12px;padding:8px 32px;font-size:0.75rem;}
+.tpl-modern .contact-bar span{color:rgba(255,255,255,0.85);}
+.tpl-modern .resume-body{display:grid;grid-template-columns:1fr 2fr;gap:0;}
+.tpl-modern .left-col{background:#f8f8f8;padding:24px 20px;}
+.tpl-modern .right-col{padding:24px 24px;}
+.tpl-modern .sec-title{font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;padding-bottom:4px;border-bottom:2px solid;}
+.tpl-modern .skill-bar{margin-bottom:8px;}
+.tpl-modern .skill-bar-label{font-size:0.78rem;margin-bottom:3px;display:flex;justify-content:space-between;}
+.tpl-modern .skill-bar-bg{height:5px;background:#e0e0e0;border-radius:3px;}
+.tpl-modern .skill-bar-fill{height:5px;border-radius:3px;}
+
+/* Template 2: Classic */
+.tpl-classic .resume-header{padding:28px 36px;border-bottom:3px double #333;text-align:center;}
+.tpl-classic .resume-header h1{font-family:'Playfair Display',serif;font-size:2rem;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
+.tpl-classic .resume-header .subtitle{font-size:0.88rem;color:#666;letter-spacing:1px;margin-bottom:8px;}
+.tpl-classic .contact-row{display:flex;justify-content:center;gap:16px;font-size:0.78rem;color:#555;flex-wrap:wrap;}
+.tpl-classic .resume-body{padding:20px 36px;}
+.tpl-classic .sec-title{font-family:'Playfair Display',serif;font-size:1rem;border-bottom:1px solid #333;padding-bottom:4px;margin:16px 0 10px;text-transform:uppercase;letter-spacing:1px;}
+.tpl-classic .exp-item{margin-bottom:12px;}
+.tpl-classic .exp-head{display:flex;justify-content:space-between;font-weight:600;font-size:0.88rem;}
+.tpl-classic .exp-sub{font-size:0.8rem;color:#666;margin-bottom:4px;}
+.tpl-classic .exp-desc{font-size:0.8rem;color:#444;line-height:1.5;}
+
+/* Template 3: Creative */
+.tpl-creative .resume-header{padding:32px;display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;}
+.tpl-creative .big-initial{width:80px;height:80px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:2.5rem;font-weight:900;color:#fff;}
+.tpl-creative .header-info h1{font-family:'Playfair Display',serif;font-size:1.7rem;margin-bottom:2px;}
+.tpl-creative .header-info .role{font-size:0.88rem;margin-bottom:6px;}
+.tpl-creative .contact-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.tpl-creative .chip{font-size:0.72rem;padding:3px 10px;border-radius:20px;background:rgba(0,0,0,0.08);}
+.tpl-creative .resume-body{display:grid;grid-template-columns:2fr 1fr;padding:0 0 24px;}
+.tpl-creative .left-col{padding:0 24px 0 32px;border-right:1px solid #eee;}
+.tpl-creative .right-col{padding:0 24px;}
+.tpl-creative .sec-title{font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:2px;margin:18px 0 10px;display:flex;align-items:center;gap:8px;}
+.tpl-creative .sec-title::after{content:'';flex:1;height:1px;background:#eee;}
+
+/* Common resume elements */
+.exp-entry{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #f0f0f0;}
+.exp-entry:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+.exp-title{font-weight:700;font-size:0.88rem;margin-bottom:1px;}
+.exp-company{font-size:0.8rem;color:#666;margin-bottom:3px;}
+.exp-date{font-size:0.72rem;color:#999;margin-bottom:4px;}
+.exp-points{list-style:disc;padding-left:16px;font-size:0.78rem;color:#444;line-height:1.6;}
+.skills-wrap{display:flex;flex-wrap:wrap;gap:5px;}
+.skill-pill{font-size:0.72rem;padding:3px 10px;border-radius:20px;font-weight:500;}
+.lang-item{display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:5px;}
+.lang-dots{display:flex;gap:3px;}
+.lang-dot{width:8px;height:8px;border-radius:50%;background:#ddd;}
+.lang-dot.filled{background:currentColor;}
+
+/* Cover Letter */
+.cover-section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:16px;}
+.cover-preview{background:#fff;color:#111;padding:32px;border-radius:8px;font-size:0.85rem;line-height:1.7;min-height:200px;white-space:pre-wrap;}
+
+/* Progress indicator */
+.ai-thinking{display:none;align-items:center;gap:8px;color:var(--muted);font-size:0.82rem;margin-top:8px;}
+.ai-thinking.show{display:flex;}
+.dot-pulse{display:flex;gap:4px;}
+.dot-pulse span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 1.2s infinite;}
+.dot-pulse span:nth-child(2){animation-delay:0.2s;}
+.dot-pulse span:nth-child(3){animation-delay:0.4s;}
+@keyframes pulse{0%,100%{opacity:0.3;transform:scale(0.8);}50%{opacity:1;transform:scale(1.1);}}
+
+/* Responsive */
+@media(max-width:900px){
+  .workspace{grid-template-columns:1fr;}
+  .form-panel,.preview-panel{max-height:none;}
+  .template-grid{grid-template-columns:1fr 1fr;}
+  .row3{grid-template-columns:1fr 1fr;}
+}
+@media(max-width:600px){
+  header{padding:12px 16px;}
+  .steps-nav{padding:14px 16px;}
+  .form-panel,.preview-panel{padding:20px 16px;}
+  .template-grid{grid-template-columns:1fr 1fr;}
+  .row2,.row3{grid-template-columns:1fr;}
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Resume<span>AI</span></div>
+  <div class="header-right">
+    <select class="lang-select" id="langSelect" onchange="setLanguage(this.value)">
+      <option value="en">🇬🇧 English</option>
+      <option value="hi">🇮🇳 Hindi</option>
+      <option value="ta">🇮🇳 Tamil</option>
+      <option value="te">🇮🇳 Telugu</option>
+      <option value="fr">🇫🇷 French</option>
+      <option value="de">🇩🇪 German</option>
+      <option value="es">🇪🇸 Spanish</option>
+      <option value="ar">🇸🇦 Arabic</option>
+    </select>
+    <div class="dl-wrap">
+      <button class="btn btn-success" onclick="toggleDlMenu()">⬇ Download ▾</button>
+      <div class="dl-menu" id="dlMenu">
+        <div class="dl-item" onclick="downloadAs('pdf')">📄 PDF Document <span class="dl-ext">.pdf</span></div>
+        <div class="dl-item" onclick="downloadAs('html')">🌐 HTML File <span class="dl-ext">.html</span></div>
+        <div class="dl-item" onclick="downloadAs('txt')">📝 Plain Text <span class="dl-ext">.txt</span></div>
+        <div class="dl-item" onclick="downloadAs('json')">🔧 JSON Data <span class="dl-ext">.json</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- STEPS -->
+<div class="steps-nav" id="stepsNav">
+  <div class="step-item active" onclick="goStep(0)" id="step0">
+    <div class="step-num">1</div><span id="s0lbl">Template</span>
+  </div>
+  <div class="step-connector"></div>
+  <div class="step-item" onclick="goStep(1)" id="step1">
+    <div class="step-num">2</div><span id="s1lbl">Personal</span>
+  </div>
+  <div class="step-connector"></div>
+  <div class="step-item" onclick="goStep(2)" id="step2">
+    <div class="step-num">3</div><span id="s2lbl">Experience</span>
+  </div>
+  <div class="step-connector"></div>
+  <div class="step-item" onclick="goStep(3)" id="step3">
+    <div class="step-num">4</div><span id="s3lbl">Education</span>
+  </div>
+  <div class="step-connector"></div>
+  <div class="step-item" onclick="goStep(4)" id="step4">
+    <div class="step-num">5</div><span id="s4lbl">Skills</span>
+  </div>
+  <div class="step-connector"></div>
+  <div class="step-item" onclick="goStep(5)" id="step5">
+    <div class="step-num">6</div><span id="s5lbl">Cover Letter</span>
+  </div>
+</div>
+
+<!-- WORKSPACE -->
+<div class="workspace">
+  <!-- FORM PANEL -->
+  <div class="form-panel">
+
+    <!-- STEP 0: Template -->
+    <div class="step-page active" id="page0">
+      <div class="section-head" id="tplHead">Choose Your Template</div>
+      <div class="section-sub" id="tplSub">Pick a design that matches your personality and industry</div>
+      <div class="template-grid">
+        <div class="template-card selected" onclick="selectTemplate('modern',this)">
+          <div class="template-preview" style="background:linear-gradient(135deg,#6c63ff,#8b5cf6)">🎯</div>
+          <div class="template-name" id="tplModern">Modern</div>
+        </div>
+        <div class="template-card" onclick="selectTemplate('classic',this)">
+          <div class="template-preview" style="background:linear-gradient(135deg,#374151,#1f2937)">📜</div>
+          <div class="template-name" id="tplClassic">Classic</div>
+        </div>
+        <div class="template-card" onclick="selectTemplate('creative',this)">
+          <div class="template-preview" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">🎨</div>
+          <div class="template-name" id="tplCreative">Creative</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label id="colorLbl">Accent Color</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <div class="color-opt" style="width:32px;height:32px;background:#6c63ff;border-radius:50%;cursor:pointer;border:3px solid white;" onclick="setColor('#6c63ff',this)"></div>
+          <div class="color-opt" style="width:32px;height:32px;background:#ef4444;border-radius:50%;cursor:pointer;" onclick="setColor('#ef4444',this)"></div>
+          <div class="color-opt" style="width:32px;height:32px;background:#059669;border-radius:50%;cursor:pointer;" onclick="setColor('#059669',this)"></div>
+          <div class="color-opt" style="width:32px;height:32px;background:#d97706;border-radius:50%;cursor:pointer;" onclick="setColor('#d97706',this)"></div>
+          <div class="color-opt" style="width:32px;height:32px;background:#0891b2;border-radius:50%;cursor:pointer;" onclick="setColor('#0891b2',this)"></div>
+          <div class="color-opt" style="width:32px;height:32px;background:#7c3aed;border-radius:50%;cursor:pointer;" onclick="setColor('#7c3aed',this)"></div>
+          <input type="color" value="#6c63ff" oninput="setColor(this.value,null)" style="width:32px;height:32px;border-radius:50%;border:none;cursor:pointer;padding:2px;"/>
+        </div>
+      </div>
+      <div class="nav-buttons">
+        <div></div>
+        <button class="btn btn-primary" onclick="goStep(1)" id="nextBtn0">Next: Personal Info →</button>
+      </div>
+    </div>
+
+    <!-- STEP 1: Personal -->
+    <div class="step-page" id="page1">
+      <div class="section-head" id="perHead">Personal Information</div>
+      <div class="section-sub" id="perSub">Tell us about yourself</div>
+      <div class="row2">
+        <div class="form-group">
+          <label id="fnLbl">First Name</label>
+          <input type="text" id="firstName" placeholder="Rahul" oninput="renderResume()"/>
+        </div>
+        <div class="form-group">
+          <label id="lnLbl">Last Name</label>
+          <input type="text" id="lastName" placeholder="Sharma" oninput="renderResume()"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label id="roleLbl">Job Title / Role</label>
+        <input type="text" id="jobTitle" placeholder="Full Stack Developer" oninput="renderResume()"/>
+      </div>
+      <div class="form-group">
+        <label id="summaryLbl">Professional Summary</label>
+        <textarea id="summary" placeholder="Write a brief summary about yourself..." oninput="renderResume()"></textarea>
+        <button class="ai-btn" onclick="aiGenerateSummary()" id="aiSummaryBtn">🤖 AI Generate Summary</button>
+        <div class="ai-thinking" id="summaryThinking"><div class="dot-pulse"><span></span><span></span><span></span></div> AI is writing your summary...</div>
+      </div>
+      <div class="row2">
+        <div class="form-group">
+          <label id="emailLbl">Email</label>
+          <input type="email" id="email" placeholder="rahul@email.com" oninput="renderResume()"/>
+        </div>
+        <div class="form-group">
+          <label id="phoneLbl">Phone</label>
+          <input type="tel" id="phone" placeholder="+91 98765 43210" oninput="renderResume()"/>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="form-group">
+          <label id="cityLbl">City</label>
+          <input type="text" id="city" placeholder="Mumbai" oninput="renderResume()"/>
+        </div>
+        <div class="form-group">
+          <label id="countryLbl">Country</label>
+          <input type="text" id="country" placeholder="India" oninput="renderResume()"/>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="form-group">
+          <label id="linkedinLbl">LinkedIn</label>
+          <input type="text" id="linkedin" placeholder="linkedin.com/in/rahul" oninput="renderResume()"/>
+        </div>
+        <div class="form-group">
+          <label id="webLbl">Website / Portfolio</label>
+          <input type="text" id="website" placeholder="rahul.dev" oninput="renderResume()"/>
+        </div>
+      </div>
+      <div class="nav-buttons">
+        <button class="btn btn-secondary" onclick="goStep(0)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(2)" id="nextBtn1">Next: Experience →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Experience -->
+    <div class="step-page" id="page2">
+      <div class="section-head" id="expHead">Work Experience</div>
+      <div class="section-sub" id="expSub">Add your work history (most recent first)</div>
+      <div id="expList"></div>
+      <button class="add-btn" onclick="addExperience()" id="addExpBtn">+ Add Experience</button>
+      <div class="nav-buttons">
+        <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(3)" id="nextBtn2">Next: Education →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Education -->
+    <div class="step-page" id="page3">
+      <div class="section-head" id="eduHead">Education</div>
+      <div class="section-sub" id="eduSub">Add your educational background</div>
+      <div id="eduList"></div>
+      <button class="add-btn" onclick="addEducation()" id="addEduBtn">+ Add Education</button>
+      <div class="nav-buttons">
+        <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(4)" id="nextBtn3">Next: Skills →</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Skills -->
+    <div class="step-page" id="page4">
+      <div class="section-head" id="skillHead">Skills & Languages</div>
+      <div class="section-sub" id="skillSub">Add your technical skills and languages you speak</div>
+      <div class="form-group">
+        <label id="skillsLbl">Technical Skills</label>
+        <div class="skill-input-row">
+          <input type="text" id="skillInput" placeholder="e.g. React, Python..." onkeydown="if(event.key==='Enter'){addSkill();event.preventDefault();}"/>
+          <button class="btn btn-secondary" onclick="addSkill()" style="white-space:nowrap;flex-shrink:0" id="addSkillBtn">Add</button>
+        </div>
+        <button class="ai-btn" onclick="aiGenerateSkills()" id="aiSkillsBtn">🤖 AI Suggest Skills</button>
+        <div class="ai-thinking" id="skillsThinking"><div class="dot-pulse"><span></span><span></span><span></span></div> Suggesting skills...</div>
+        <div class="skill-tags" id="skillTags"></div>
+      </div>
+      <div class="form-group" style="margin-top:20px;">
+        <label id="langLbl">Languages Spoken</label>
+        <div id="langList"></div>
+        <button class="add-btn" onclick="addLanguage()" id="addLangBtn">+ Add Language</button>
+      </div>
+      <div class="form-group" style="margin-top:20px;">
+        <label id="certLbl">Certifications (optional)</label>
+        <div id="certList"></div>
+        <button class="add-btn" onclick="addCert()" id="addCertBtn">+ Add Certification</button>
+      </div>
+      <div class="nav-buttons">
+        <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(5)" id="nextBtn4">Next: Cover Letter →</button>
+      </div>
+    </div>
+
+    <!-- STEP 5: Cover Letter -->
+    <div class="step-page" id="page5">
+      <div class="section-head" id="clHead">Cover Letter Generator</div>
+      <div class="section-sub" id="clSub">Generate a personalized cover letter with AI</div>
+      <div class="form-group">
+        <label id="companyLbl">Company Name</label>
+        <input type="text" id="companyName" placeholder="Google, TCS, Infosys..."/>
+      </div>
+      <div class="form-group">
+        <label id="positionLbl">Position Applying For</label>
+        <input type="text" id="position" placeholder="Senior Developer, Data Analyst..."/>
+      </div>
+      <div class="form-group">
+        <label id="toneSelectLbl">Tone</label>
+        <select id="clTone">
+          <option value="professional">Professional</option>
+          <option value="enthusiastic">Enthusiastic</option>
+          <option value="creative">Creative</option>
+          <option value="formal">Formal</option>
+        </select>
+      </div>
+      <button class="ai-btn" onclick="aiGenerateCoverLetter()" id="aiCLBtn" style="width:100%;justify-content:center;padding:12px;">
+        🤖 Generate Cover Letter with AI
+      </button>
+      <div class="ai-thinking" id="clThinking" style="justify-content:center;margin-top:12px;"><div class="dot-pulse"><span></span><span></span><span></span></div> Writing your cover letter...</div>
+      <div class="cover-section" id="clSection" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <label style="margin:0" id="clPreviewLbl">Cover Letter Preview</label>
+          <button class="btn btn-secondary" style="padding:6px 12px;font-size:0.78rem;" onclick="downloadCoverLetter()" id="dlCLBtn">⬇ Download</button>
+        </div>
+        <div class="cover-preview" id="clPreview" contenteditable="true"></div>
+      </div>
+      <div class="nav-buttons">
+        <button class="btn btn-secondary" onclick="goStep(4)">← Back</button>
+        <div class="dl-wrap">
+          <button class="btn btn-success" onclick="toggleDlMenu()">⬇ Download Resume ▾</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PREVIEW PANEL -->
+  <div class="preview-panel">
+    <div style="font-size:0.72rem;color:var(--muted);font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:16px;text-align:center;">Live Preview</div>
+    <div class="resume-wrap" id="resumePreview">
+      <div style="display:flex;align-items:center;justify-content:center;height:400px;color:#999;font-size:0.9rem;">Fill in your details to see the preview</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────
+let currentStep = 0;
+let template = 'modern';
+let accentColor = '#6c63ff';
+let skills = [];
+let languages = [{ lang: 'English', level: 5 }];
+let experiences = [];
+let educations = [];
+let certs = [];
+let currentLang = 'en';
+
+// ── Translations ──────────────────────────────────────────
+const T = {
+  en: {
+    tplHead:'Choose Your Template', tplSub:'Pick a design that matches your personality',
+    perHead:'Personal Information', perSub:'Tell us about yourself',
+    expHead:'Work Experience', expSub:'Add your work history (most recent first)',
+    eduHead:'Education', eduSub:'Add your educational background',
+    skillHead:'Skills & Languages', skillSub:'Add your technical skills and languages',
+    clHead:'Cover Letter Generator', clSub:'Generate a personalized cover letter with AI',
+    template:'Template', personal:'Personal', experience:'Experience',
+    education:'Education', skills:'Skills', coverLetter:'Cover Letter',
+    modern:'Modern', classic:'Classic', creative:'Creative',
+    colorLbl:'Accent Color', fnLbl:'First Name', lnLbl:'Last Name',
+    roleLbl:'Job Title / Role', summaryLbl:'Professional Summary',
+    emailLbl:'Email', phoneLbl:'Phone', cityLbl:'City', countryLbl:'Country',
+    linkedinLbl:'LinkedIn', webLbl:'Website / Portfolio',
+    addExpBtn:'+ Add Experience', addEduBtn:'+ Add Education',
+    skillsLbl:'Technical Skills', langLbl:'Languages Spoken', certLbl:'Certifications',
+    addSkillBtn:'Add', addLangBtn:'+ Add Language', addCertBtn:'+ Add Certification',
+    companyLbl:'Company Name', positionLbl:'Position Applying For', toneSelectLbl:'Tone',
+    aiSummaryBtn:'🤖 AI Generate Summary', aiSkillsBtn:'🤖 AI Suggest Skills',
+    aiCLBtn:'🤖 Generate Cover Letter with AI', dlCLBtn:'⬇ Download', clPreviewLbl:'Cover Letter Preview',
+    jobTitle:'Job Title', company:'Company', startDate:'Start Date', endDate:'End Date',
+    current:'Currently Working Here', description:'Description', aiPoints:'🤖 AI Write Points',
+    degree:'Degree', institution:'Institution', year:'Year', grade:'Grade',
+    language:'Language', proficiency:'Proficiency', certification:'Certification', issuer:'Issuer',
+    experience:'Experience', education:'Education',
+  },
+  hi: {
+    tplHead:'अपना टेम्पलेट चुनें', tplSub:'अपनी पसंद का डिज़ाइन चुनें',
+    perHead:'व्यक्तिगत जानकारी', perSub:'अपने बारे में बताएं',
+    expHead:'कार्य अनुभव', expSub:'अपना कार्य इतिहास जोड़ें',
+    eduHead:'शिक्षा', eduSub:'अपनी शैक्षिक पृष्ठभूमि जोड़ें',
+    skillHead:'कौशल और भाषाएं', skillSub:'अपने तकनीकी कौशल जोड़ें',
+    clHead:'कवर लेटर जेनरेटर', clSub:'AI से कवर लेटर बनाएं',
+    template:'टेम्पलेट', personal:'व्यक्तिगत', experience:'अनुभव',
+    education:'शिक्षा', skills:'कौशल', coverLetter:'कवर लेटर',
+    modern:'आधुनिक', classic:'क्लासिक', creative:'रचनात्मक',
+    colorLbl:'रंग', fnLbl:'पहला नाम', lnLbl:'अंतिम नाम',
+    roleLbl:'नौकरी का शीर्षक', summaryLbl:'पेशेवर सारांश',
+    emailLbl:'ईमेल', phoneLbl:'फोन', cityLbl:'शहर', countryLbl:'देश',
+    linkedinLbl:'लिंक्डइन', webLbl:'वेबसाइट',
+    addExpBtn:'+ अनुभव जोड़ें', addEduBtn:'+ शिक्षा जोड़ें',
+    skillsLbl:'तकनीकी कौशल', langLbl:'बोली जाने वाली भाषाएं', certLbl:'प्रमाणपत्र',
+    addSkillBtn:'जोड़ें', addLangBtn:'+ भाषा जोड़ें', addCertBtn:'+ प्रमाणपत्र जोड़ें',
+    companyLbl:'कंपनी का नाम', positionLbl:'पद', toneSelectLbl:'टोन',
+    aiSummaryBtn:'🤖 AI सारांश बनाएं', aiSkillsBtn:'🤖 AI कौशल सुझाएं',
+    aiCLBtn:'🤖 AI से कवर लेटर बनाएं', dlCLBtn:'⬇ डाउनलोड', clPreviewLbl:'कवर लेटर पूर्वावलोकन',
+    jobTitle:'पद', company:'कंपनी', startDate:'शुरू की तारीख', endDate:'समाप्ति तारीख',
+    current:'अभी यहां काम कर रहे हैं', description:'विवरण', aiPoints:'🤖 AI पॉइंट लिखें',
+    degree:'डिग्री', institution:'संस्था', year:'वर्ष', grade:'ग्रेड',
+    language:'भाषा', proficiency:'दक्षता', certification:'प्रमाणपत्र', issuer:'जारीकर्ता',
+    experience:'अनुभव', education:'शिक्षा',
+  },
+  ta: {
+    tplHead:'உங்கள் டெம்ப்ளேட்டை தேர்ந்தெடுக்கவும்', tplSub:'உங்கள் ஆளுமைக்கு பொருத்தமான வடிவமைப்பை தேர்ந்தெடுக்கவும்',
+    perHead:'தனிப்பட்ட தகவல்', perSub:'உங்களைப் பற்றி சொல்லுங்கள்',
+    expHead:'பணி அனுபவம்', expSub:'உங்கள் பணி வரலாற்றை சேர்க்கவும்',
+    eduHead:'கல்வி', eduSub:'உங்கள் கல்வி பின்னணியை சேர்க்கவும்',
+    skillHead:'திறன்கள் மற்றும் மொழிகள்', skillSub:'உங்கள் தொழில்நுட்ப திறன்களை சேர்க்கவும்',
+    clHead:'கவர் லெட்டர் ஜெனரேட்டர்', clSub:'AI மூலம் கவர் லெட்டர் உருவாக்கவும்',
+    template:'டெம்ப்ளேட்', personal:'தனிப்பட்ட', experience:'அனுபவம்',
+    education:'கல்வி', skills:'திறன்கள்', coverLetter:'கவர் லெட்டர்',
+    modern:'நவீன', classic:'கிளாசிக்', creative:'படைப்பாற்றல்',
+    colorLbl:'வண்ணம்', fnLbl:'முதல் பெயர்', lnLbl:'கடைசி பெயர்',
+    roleLbl:'வேலை தலைப்பு', summaryLbl:'தொழில்முறை சுருக்கம்',
+    emailLbl:'மின்னஞ்சல்', phoneLbl:'தொலைபேசி', cityLbl:'நகரம்', countryLbl:'நாடு',
+    linkedinLbl:'லிங்க்ட்இன்', webLbl:'வலைத்தளம்',
+    addExpBtn:'+ அனுபவம் சேர்க்கவும்', addEduBtn:'+ கல்வி சேர்க்கவும்',
+    skillsLbl:'தொழில்நுட்ப திறன்கள்', langLbl:'பேசப்படும் மொழிகள்', certLbl:'சான்றிதழ்கள்',
+    addSkillBtn:'சேர்', addLangBtn:'+ மொழி சேர்க்கவும்', addCertBtn:'+ சான்றிதழ் சேர்க்கவும்',
+    companyLbl:'நிறுவன பெயர்', positionLbl:'பதவி', toneSelectLbl:'தொனி',
+    aiSummaryBtn:'🤖 AI சுருக்கம் உருவாக்கவும்', aiSkillsBtn:'🤖 AI திறன்கள் பரிந்துரைக்கவும்',
+    aiCLBtn:'🤖 AI மூலம் கவர் லெட்டர் உருவாக்கவும்', dlCLBtn:'⬇ பதிவிறக்கம்', clPreviewLbl:'கவர் லெட்டர் முன்னோட்டம்',
+    jobTitle:'பதவி', company:'நிறுவனம்', startDate:'தொடக்க தேதி', endDate:'முடிவு தேதி',
+    current:'தற்போது இங்கே பணிபுரிகிறேன்', description:'விளக்கம்', aiPoints:'🤖 AI புள்ளிகள் எழுதவும்',
+    degree:'பட்டம்', institution:'நிறுவனம்', year:'ஆண்டு', grade:'தரம்',
+    language:'மொழி', proficiency:'தேர்ச்சி', certification:'சான்றிதழ்', issuer:'வழங்குநர்',
+    experience:'அனுபவம்', education:'கல்வி',
+  },
+  fr: {
+    tplHead:'Choisissez votre modèle', tplSub:'Choisissez un design qui correspond à votre personnalité',
+    perHead:'Informations personnelles', perSub:'Parlez-nous de vous',
+    expHead:'Expérience professionnelle', expSub:'Ajoutez votre historique de travail',
+    eduHead:'Formation', eduSub:'Ajoutez votre parcours éducatif',
+    skillHead:'Compétences et langues', skillSub:'Ajoutez vos compétences techniques',
+    clHead:'Générateur de lettre de motivation', clSub:'Générez une lettre personnalisée avec l\'IA',
+    template:'Modèle', personal:'Personnel', experience:'Expérience',
+    education:'Formation', skills:'Compétences', coverLetter:'Lettre de motivation',
+    modern:'Moderne', classic:'Classique', creative:'Créatif',
+    colorLbl:'Couleur d\'accent', fnLbl:'Prénom', lnLbl:'Nom de famille',
+    roleLbl:'Titre du poste', summaryLbl:'Résumé professionnel',
+    emailLbl:'Email', phoneLbl:'Téléphone', cityLbl:'Ville', countryLbl:'Pays',
+    linkedinLbl:'LinkedIn', webLbl:'Site web',
+    addExpBtn:'+ Ajouter expérience', addEduBtn:'+ Ajouter formation',
+    skillsLbl:'Compétences techniques', langLbl:'Langues parlées', certLbl:'Certifications',
+    addSkillBtn:'Ajouter', addLangBtn:'+ Ajouter langue', addCertBtn:'+ Ajouter certification',
+    companyLbl:'Nom de l\'entreprise', positionLbl:'Poste', toneSelectLbl:'Ton',
+    aiSummaryBtn:'🤖 Générer résumé IA', aiSkillsBtn:'🤖 Suggestions IA',
+    aiCLBtn:'🤖 Générer lettre de motivation IA', dlCLBtn:'⬇ Télécharger', clPreviewLbl:'Aperçu lettre',
+    jobTitle:'Titre', company:'Entreprise', startDate:'Date début', endDate:'Date fin',
+    current:'Je travaille ici actuellement', description:'Description', aiPoints:'🤖 IA Rédiger',
+    degree:'Diplôme', institution:'Établissement', year:'Année', grade:'Mention',
+    language:'Langue', proficiency:'Maîtrise', certification:'Certification', issuer:'Émetteur',
+    experience:'Expérience', education:'Formation',
+  },
+  es: {
+    tplHead:'Elige tu plantilla', tplSub:'Elige un diseño que se adapte a tu personalidad',
+    perHead:'Información personal', perSub:'Cuéntanos sobre ti',
+    expHead:'Experiencia laboral', expSub:'Agrega tu historial de trabajo',
+    eduHead:'Educación', eduSub:'Agrega tu formación académica',
+    skillHead:'Habilidades e idiomas', skillSub:'Agrega tus habilidades técnicas',
+    clHead:'Generador de carta de presentación', clSub:'Genera una carta personalizada con IA',
+    template:'Plantilla', personal:'Personal', experience:'Experiencia',
+    education:'Educación', skills:'Habilidades', coverLetter:'Carta de presentación',
+    modern:'Moderno', classic:'Clásico', creative:'Creativo',
+    colorLbl:'Color de acento', fnLbl:'Nombre', lnLbl:'Apellido',
+    roleLbl:'Título del puesto', summaryLbl:'Resumen profesional',
+    emailLbl:'Correo', phoneLbl:'Teléfono', cityLbl:'Ciudad', countryLbl:'País',
+    linkedinLbl:'LinkedIn', webLbl:'Sitio web',
+    addExpBtn:'+ Agregar experiencia', addEduBtn:'+ Agregar educación',
+    skillsLbl:'Habilidades técnicas', langLbl:'Idiomas hablados', certLbl:'Certificaciones',
+    addSkillBtn:'Agregar', addLangBtn:'+ Agregar idioma', addCertBtn:'+ Agregar certificación',
+    companyLbl:'Nombre de la empresa', positionLbl:'Puesto', toneSelectLbl:'Tono',
+    aiSummaryBtn:'🤖 Generar resumen IA', aiSkillsBtn:'🤖 Sugerir habilidades IA',
+    aiCLBtn:'🤖 Generar carta con IA', dlCLBtn:'⬇ Descargar', clPreviewLbl:'Vista previa carta',
+    jobTitle:'Título', company:'Empresa', startDate:'Fecha inicio', endDate:'Fecha fin',
+    current:'Trabajo aquí actualmente', description:'Descripción', aiPoints:'🤖 IA Escribir',
+    degree:'Título', institution:'Institución', year:'Año', grade:'Calificación',
+    language:'Idioma', proficiency:'Nivel', certification:'Certificación', issuer:'Emisor',
+    experience:'Experiencia', education:'Educación',
+  },
+  de: { tplHead:'Vorlage wählen', tplSub:'Wählen Sie ein passendes Design', perHead:'Persönliche Informationen', perSub:'Erzählen Sie uns von sich', expHead:'Berufserfahrung', expSub:'Fügen Sie Ihren Werdegang hinzu', eduHead:'Ausbildung', eduSub:'Fügen Sie Ihre Ausbildung hinzu', skillHead:'Fähigkeiten & Sprachen', skillSub:'Fügen Sie Ihre technischen Fähigkeiten hinzu', clHead:'Anschreiben-Generator', clSub:'Generieren Sie ein personalisiertes Anschreiben mit KI', template:'Vorlage', personal:'Persönlich', experience:'Erfahrung', education:'Ausbildung', skills:'Fähigkeiten', coverLetter:'Anschreiben', modern:'Modern', classic:'Klassisch', creative:'Kreativ', colorLbl:'Akzentfarbe', fnLbl:'Vorname', lnLbl:'Nachname', roleLbl:'Berufsbezeichnung', summaryLbl:'Berufliche Zusammenfassung', emailLbl:'E-Mail', phoneLbl:'Telefon', cityLbl:'Stadt', countryLbl:'Land', linkedinLbl:'LinkedIn', webLbl:'Webseite', addExpBtn:'+ Erfahrung hinzufügen', addEduBtn:'+ Ausbildung hinzufügen', skillsLbl:'Technische Fähigkeiten', langLbl:'Gesprochene Sprachen', certLbl:'Zertifizierungen', addSkillBtn:'Hinzufügen', addLangBtn:'+ Sprache hinzufügen', addCertBtn:'+ Zertifizierung hinzufügen', companyLbl:'Firmenname', positionLbl:'Position', toneSelectLbl:'Ton', aiSummaryBtn:'🤖 KI Zusammenfassung', aiSkillsBtn:'🤖 KI Vorschläge', aiCLBtn:'🤖 Anschreiben mit KI generieren', dlCLBtn:'⬇ Herunterladen', clPreviewLbl:'Anschreiben Vorschau', jobTitle:'Titel', company:'Unternehmen', startDate:'Startdatum', endDate:'Enddatum', current:'Arbeite hier aktuell', description:'Beschreibung', aiPoints:'🤖 KI Schreiben', degree:'Abschluss', institution:'Institution', year:'Jahr', grade:'Note', language:'Sprache', proficiency:'Kenntnisstand', certification:'Zertifizierung', issuer:'Aussteller', experience:'Erfahrung', education:'Ausbildung' },
+  ar: { tplHead:'اختر القالب', tplSub:'اختر تصميماً يناسب شخصيتك', perHead:'المعلومات الشخصية', perSub:'أخبرنا عن نفسك', expHead:'الخبرة العملية', expSub:'أضف تاريخك الوظيفي', eduHead:'التعليم', eduSub:'أضف خلفيتك التعليمية', skillHead:'المهارات واللغات', skillSub:'أضف مهاراتك التقنية', clHead:'منشئ خطاب التغطية', clSub:'أنشئ خطاب تغطية مخصصاً بالذكاء الاصطناعي', template:'القالب', personal:'شخصي', experience:'الخبرة', education:'التعليم', skills:'المهارات', coverLetter:'خطاب التغطية', modern:'حديث', classic:'كلاسيكي', creative:'إبداعي', colorLbl:'لون التمييز', fnLbl:'الاسم الأول', lnLbl:'اسم العائلة', roleLbl:'المسمى الوظيفي', summaryLbl:'الملخص المهني', emailLbl:'البريد الإلكتروني', phoneLbl:'الهاتف', cityLbl:'المدينة', countryLbl:'البلد', linkedinLbl:'لينكد إن', webLbl:'الموقع الإلكتروني', addExpBtn:'+ إضافة خبرة', addEduBtn:'+ إضافة تعليم', skillsLbl:'المهارات التقنية', langLbl:'اللغات المتحدثة', certLbl:'الشهادات', addSkillBtn:'إضافة', addLangBtn:'+ إضافة لغة', addCertBtn:'+ إضافة شهادة', companyLbl:'اسم الشركة', positionLbl:'المنصب', toneSelectLbl:'الأسلوب', aiSummaryBtn:'🤖 توليد ملخص بالذكاء الاصطناعي', aiSkillsBtn:'🤖 اقتراح مهارات', aiCLBtn:'🤖 إنشاء خطاب تغطية', dlCLBtn:'⬇ تحميل', clPreviewLbl:'معاينة الخطاب', jobTitle:'المسمى', company:'الشركة', startDate:'تاريخ البدء', endDate:'تاريخ الانتهاء', current:'أعمل هنا حالياً', description:'الوصف', aiPoints:'🤖 ذكاء اصطناعي', degree:'الدرجة العلمية', institution:'المؤسسة', year:'السنة', grade:'الدرجة', language:'اللغة', proficiency:'المستوى', certification:'الشهادة', issuer:'الجهة المانحة', experience:'الخبرة', education:'التعليم' },
+  te: { tplHead:'మీ టెమ్ప్లేట్ ఎంచుకోండి', tplSub:'మీ వ్యక్తిత్వానికి సరిపోయే డిజైన్ ఎంచుకోండి', perHead:'వ్యక్తిగత సమాచారం', perSub:'మీ గురించి చెప్పండి', expHead:'పని అనుభవం', expSub:'మీ పని చరిత్రను జోడించండి', eduHead:'విద్య', eduSub:'మీ విద్యా నేపథ్యాన్ని జోడించండి', skillHead:'నైపుణ్యాలు మరియు భాషలు', skillSub:'మీ సాంకేతిక నైపుణ్యాలను జోడించండి', clHead:'కవర్ లెటర్ జెనరేటర్', clSub:'AI తో వ్యక్తిగతీకరించిన కవర్ లెటర్ రూపొందించండి', template:'టెమ్ప్లేట్', personal:'వ్యక్తిగత', experience:'అనుభవం', education:'విద్య', skills:'నైపుణ్యాలు', coverLetter:'కవర్ లెటర్', modern:'ఆధునిక', classic:'క్లాసిక్', creative:'సృజనాత్మక', colorLbl:'యాక్సెంట్ రంగు', fnLbl:'మొదటి పేరు', lnLbl:'చివరి పేరు', roleLbl:'ఉద్యోగ శీర్షిక', summaryLbl:'వృత్తిపరమైన సారాంశం', emailLbl:'ఇమెయిల్', phoneLbl:'ఫోన్', cityLbl:'నగరం', countryLbl:'దేశం', linkedinLbl:'లింక్డ్‌ఇన్', webLbl:'వెబ్‌సైట్', addExpBtn:'+ అనుభవం జోడించండి', addEduBtn:'+ విద్య జోడించండి', skillsLbl:'సాంకేతిక నైపుణ్యాలు', langLbl:'మాట్లాడే భాషలు', certLbl:'సర్టిఫికేషన్లు', addSkillBtn:'జోడించు', addLangBtn:'+ భాష జోడించండి', addCertBtn:'+ సర్టిఫికేషన్ జోడించండి', companyLbl:'కంపెనీ పేరు', positionLbl:'పదవి', toneSelectLbl:'టోన్', aiSummaryBtn:'🤖 AI సారాంశం', aiSkillsBtn:'🤖 AI నైపుణ్యాలు', aiCLBtn:'🤖 AI కవర్ లెటర్', dlCLBtn:'⬇ డౌన్లోడ్', clPreviewLbl:'కవర్ లెటర్ ప్రివ్యూ', jobTitle:'శీర్షిక', company:'కంపెనీ', startDate:'ప్రారంభ తేదీ', endDate:'ముగింపు తేదీ', current:'ప్రస్తుతం ఇక్కడ పని చేస్తున్నాను', description:'వివరణ', aiPoints:'🤖 AI రాయండి', degree:'డిగ్రీ', institution:'సంస్థ', year:'సంవత్సరం', grade:'గ్రేడ్', language:'భాష', proficiency:'నైపుణ్యం', certification:'సర్టిఫికేషన్', issuer:'జారీ చేసేవారు', experience:'అనుభవం', education:'విద్య' },
+};
+
+function t(key) { return (T[currentLang] && T[currentLang][key]) || T.en[key] || key; }
+
+function setLanguage(lang) {
+  currentLang = lang;
+  applyTranslations();
+  renderItems();
+  renderResume();
+}
+
+function applyTranslations() {
+  const keys = ['tplHead','tplSub','perHead','perSub','expHead','expSub','eduHead','eduSub',
+    'skillHead','skillSub','clHead','clSub','colorLbl','fnLbl','lnLbl','roleLbl','summaryLbl',
+    'emailLbl','phoneLbl','cityLbl','countryLbl','linkedinLbl','webLbl','addExpBtn','addEduBtn',
+    'skillsLbl','langLbl','certLbl','addSkillBtn','addLangBtn','addCertBtn','companyLbl',
+    'positionLbl','toneSelectLbl','aiSummaryBtn','aiSkillsBtn','aiCLBtn','dlCLBtn','clPreviewLbl',
+    'tplModern','tplClassic','tplCreative'];
+  keys.forEach(k => { const el = document.getElementById(k); if(el) el.textContent = t(k); });
+  // step labels
+  ['s0lbl','s1lbl','s2lbl','s3lbl','s4lbl','s5lbl'].forEach((id,i) => {
+    const el = document.getElementById(id);
+    if(el) el.textContent = [t('template'),t('personal'),t('experience'),t('education'),t('skills'),t('coverLetter')][i];
+  });
+  // nextBtn labels
+  document.getElementById('nextBtn0').textContent = `${t('personal')} →`;
+  document.getElementById('nextBtn1').textContent = `${t('experience')} →`;
+  document.getElementById('nextBtn2').textContent = `${t('education')} →`;
+  document.getElementById('nextBtn3').textContent = `${t('skills')} →`;
+  document.getElementById('nextBtn4').textContent = `${t('coverLetter')} →`;
+}
+
+// ── Steps ──────────────────────────────────────────────────
+function goStep(n) {
+  currentStep = n;
+  document.querySelectorAll('.step-page').forEach((p,i) => p.classList.toggle('active', i===n));
+  document.querySelectorAll('.step-item').forEach((s,i) => {
+    s.classList.toggle('active', i===n);
+    s.classList.toggle('done', i<n);
+    s.querySelector('.step-num').textContent = i < n ? '✓' : i+1;
+  });
+  renderResume();
+}
+
+// ── Template ──────────────────────────────────────────────
+function selectTemplate(tpl, el) {
+  template = tpl;
+  document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  renderResume();
+}
+function setColor(color, el) {
+  accentColor = color;
+  document.querySelectorAll('.color-opt').forEach(c => c.style.border = 'none');
+  if(el) el.style.border = '3px solid white';
+  renderResume();
+}
+
+// ── Dynamic sections ──────────────────────────────────────
+function addExperience() {
+  experiences.push({ title:'', company:'', start:'', end:'', current:false, desc:'' });
+  renderItems(); renderResume();
+}
+function removeExp(i) { experiences.splice(i,1); renderItems(); renderResume(); }
+
+function addEducation() {
+  educations.push({ degree:'', institution:'', year:'', grade:'' });
+  renderItems(); renderResume();
+}
+function removeEdu(i) { educations.splice(i,1); renderItems(); renderResume(); }
+
+function addLanguage() {
+  languages.push({ lang:'', level:3 });
+  renderItems();
+}
+function removeLang(i) { languages.splice(i,1); renderItems(); renderResume(); }
+
+function addCert() {
+  certs.push({ name:'', issuer:'', year:'' });
+  renderItems();
+}
+function removeCert(i) { certs.splice(i,1); renderItems(); renderResume(); }
+
+function updateExp(i, field, val) {
+  experiences[i][field] = val;
+  renderResume();
+}
+function updateEdu(i, field, val) {
+  educations[i][field] = val;
+  renderResume();
+}
+function updateLang(i, field, val) {
+  languages[i][field] = field === 'level' ? +val : val;
+  renderResume();
+}
+function updateCert(i, field, val) {
+  certs[i][field] = val;
+}
+
+function renderItems() {
+  // Experiences
+  const expList = document.getElementById('expList');
+  if(expList) expList.innerHTML = experiences.map((e,i) => `
+    <div class="dynamic-section">
+      <button class="remove-btn" onclick="removeExp(${i})">✕</button>
+      <div class="row2" style="margin-bottom:10px">
+        <div><label>${t('jobTitle')}</label><input type="text" value="${e.title}" oninput="updateExp(${i},'title',this.value)" placeholder="Developer"/></div>
+        <div><label>${t('company')}</label><input type="text" value="${e.company}" oninput="updateExp(${i},'company',this.value)" placeholder="Company"/></div>
+      </div>
+      <div class="row2" style="margin-bottom:10px">
+        <div><label>${t('startDate')}</label><input type="month" value="${e.start}" oninput="updateExp(${i},'start',this.value)"/></div>
+        <div><label>${t('endDate')}</label><input type="month" value="${e.end}" oninput="updateExp(${i},'end',this.value)" ${e.current?'disabled':''}/></div>
+      </div>
+      <div style="margin-bottom:10px;display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="cur${i}" ${e.current?'checked':''} onchange="updateExp(${i},'current',this.checked);renderItems();renderResume()" style="width:auto;margin:0"/>
+        <label for="cur${i}" style="text-transform:none;font-size:0.82rem;color:var(--text);margin:0">${t('current')}</label>
+      </div>
+      <div><label>${t('description')}</label>
+        <textarea oninput="updateExp(${i},'desc',this.value)" placeholder="• Achieved...\n• Led...\n• Built...">${e.desc}</textarea>
+        <button class="ai-btn" onclick="aiWriteExp(${i})" style="margin-top:4px">${t('aiPoints')}</button>
+        <div class="ai-thinking" id="expThinking${i}"><div class="dot-pulse"><span></span><span></span><span></span></div> Writing bullet points...</div>
+      </div>
+    </div>`).join('');
+
+  // Education
+  const eduList = document.getElementById('eduList');
+  if(eduList) eduList.innerHTML = educations.map((e,i) => `
+    <div class="dynamic-section">
+      <button class="remove-btn" onclick="removeEdu(${i})">✕</button>
+      <div class="row2" style="margin-bottom:10px">
+        <div><label>${t('degree')}</label><input type="text" value="${e.degree}" oninput="updateEdu(${i},'degree',this.value)" placeholder="B.Tech, MBA..."/></div>
+        <div><label>${t('institution')}</label><input type="text" value="${e.institution}" oninput="updateEdu(${i},'institution',this.value)" placeholder="IIT, University..."/></div>
+      </div>
+      <div class="row2">
+        <div><label>${t('year')}</label><input type="text" value="${e.year}" oninput="updateEdu(${i},'year',this.value)" placeholder="2020-2024"/></div>
+        <div><label>${t('grade')}</label><input type="text" value="${e.grade}" oninput="updateEdu(${i},'grade',this.value)" placeholder="8.5 CGPA / 85%"/></div>
+      </div>
+    </div>`).join('');
+
+  // Languages
+  const langList = document.getElementById('langList');
+  if(langList) langList.innerHTML = languages.map((l,i) => `
+    <div class="dynamic-section" style="padding:12px 16px">
+      <button class="remove-btn" onclick="removeLang(${i})">✕</button>
+      <div class="row2">
+        <div><label>${t('language')}</label><input type="text" value="${l.lang}" oninput="updateLang(${i},'lang',this.value)" placeholder="English"/></div>
+        <div><label>${t('proficiency')} (${l.level}/5)</label>
+          <input type="range" min="1" max="5" value="${l.level}" oninput="updateLang(${i},'level',this.value);renderResume()" style="margin-top:8px"/>
+        </div>
+      </div>
+    </div>`).join('');
+
+  // Certs
+  const certList = document.getElementById('certList');
+  if(certList) certList.innerHTML = certs.map((c,i) => `
+    <div class="dynamic-section" style="padding:12px 16px">
+      <button class="remove-btn" onclick="removeCert(${i})">✕</button>
+      <div class="row3">
+        <div><label>${t('certification')}</label><input type="text" value="${c.name}" oninput="updateCert(${i},'name',this.value)" placeholder="AWS Certified..."/></div>
+        <div><label>${t('issuer')}</label><input type="text" value="${c.issuer}" oninput="updateCert(${i},'issuer',this.value)" placeholder="Amazon"/></div>
+        <div><label>${t('year')}</label><input type="text" value="${c.year}" oninput="updateCert(${i},'year',this.value)" placeholder="2024"/></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Skills ────────────────────────────────────────────────
+function addSkill() {
+  const inp = document.getElementById('skillInput');
+  const val = inp.value.trim();
+  if(val && !skills.includes(val)) { skills.push(val); inp.value=''; renderSkillTags(); renderResume(); }
+}
+function removeSkill(i) { skills.splice(i,1); renderSkillTags(); renderResume(); }
+function renderSkillTags() {
+  document.getElementById('skillTags').innerHTML = skills.map((s,i) =>
+    `<div class="skill-tag">${s}<button onclick="removeSkill(${i})">✕</button></div>`).join('');
+}
+
+// ── AI Functions ──────────────────────────────────────────
+async function callAI(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      messages:[{role:'user',content:prompt}]
+    })
+  });
+  const data = await res.json();
+  return data.content?.map(c=>c.text||'').join('') || '';
+}
+
+async function aiGenerateSummary() {
+  const btn = document.getElementById('aiSummaryBtn');
+  const thinking = document.getElementById('summaryThinking');
+  const name = `${document.getElementById('firstName').value} ${document.getElementById('lastName').value}`.trim();
+  const role = document.getElementById('jobTitle').value || 'professional';
+  btn.classList.add('loading'); thinking.classList.add('show');
+  try {
+    const text = await callAI(`Write a compelling 3-sentence professional resume summary for a ${role} named ${name||'the candidate'}. Make it impactful, quantified where possible, and ATS-friendly. Language: ${currentLang === 'hi' ? 'Hindi' : currentLang === 'ta' ? 'Tamil' : currentLang === 'te' ? 'Telugu' : currentLang === 'fr' ? 'French' : currentLang === 'de' ? 'German' : currentLang === 'es' ? 'Spanish' : currentLang === 'ar' ? 'Arabic' : 'English'}. Return only the summary text, no labels.`);
+    document.getElementById('summary').value = text.trim();
+    renderResume();
+  } catch(e) { alert('AI error. Please try again.'); }
+  btn.classList.remove('loading'); thinking.classList.remove('show');
+}
+
+async function aiGenerateSkills() {
+  const btn = document.getElementById('aiSkillsBtn');
+  const thinking = document.getElementById('skillsThinking');
+  const role = document.getElementById('jobTitle').value || 'developer';
+  btn.classList.add('loading'); thinking.classList.add('show');
+  try {
+    const text = await callAI(`List 10 most relevant technical skills for a ${role}. Return only a comma-separated list of skill names, nothing else. Example: React, Node.js, Python, SQL`);
+    const newSkills = text.split(',').map(s=>s.trim()).filter(s=>s && !skills.includes(s));
+    skills = [...skills, ...newSkills].slice(0,15);
+    renderSkillTags(); renderResume();
+  } catch(e) { alert('AI error. Please try again.'); }
+  btn.classList.remove('loading'); thinking.classList.remove('show');
+}
+
+async function aiWriteExp(i) {
+  const btn = document.querySelectorAll('.ai-btn')[i+2];
+  const thinking = document.getElementById(`expThinking${i}`);
+  const exp = experiences[i];
+  if(!exp.title) { alert('Please enter a job title first.'); return; }
+  if(thinking) { thinking.classList.add('show'); }
+  try {
+    const text = await callAI(`Write 3 powerful resume bullet points for a ${exp.title} at ${exp.company||'a company'}. Start each with a strong action verb. Be specific, quantified, and impactful. Format as bullet points starting with •. Language: ${currentLang === 'hi' ? 'Hindi' : currentLang === 'ta' ? 'Tamil' : currentLang === 'te' ? 'Telugu' : currentLang === 'fr' ? 'French' : currentLang === 'de' ? 'German' : currentLang === 'es' ? 'Spanish' : currentLang === 'ar' ? 'Arabic' : 'English'}`);
+    const ta = document.querySelectorAll('#expList textarea')[i];
+    if(ta) { ta.value = text.trim(); experiences[i].desc = text.trim(); renderResume(); }
+  } catch(e) { alert('AI error. Please try again.'); }
+  if(thinking) thinking.classList.remove('show');
+}
+
+async function aiGenerateCoverLetter() {
+  const btn = document.getElementById('aiCLBtn');
+  const thinking = document.getElementById('clThinking');
+  const name = `${document.getElementById('firstName').value} ${document.getElementById('lastName').value}`.trim() || 'the candidate';
+  const role = document.getElementById('jobTitle').value || 'professional';
+  const company = document.getElementById('companyName').value || 'your company';
+  const position = document.getElementById('position').value || role;
+  const tone = document.getElementById('clTone').value;
+  btn.classList.add('loading'); thinking.classList.add('show');
+  try {
+    const text = await callAI(`Write a ${tone} cover letter for ${name}, a ${role} applying for ${position} at ${company}. Skills: ${skills.slice(0,6).join(', ')||'various relevant skills'}. Keep it to 3 paragraphs. Language: ${currentLang === 'hi' ? 'Hindi' : currentLang === 'ta' ? 'Tamil' : currentLang === 'te' ? 'Telugu' : currentLang === 'fr' ? 'French' : currentLang === 'de' ? 'German' : currentLang === 'es' ? 'Spanish' : currentLang === 'ar' ? 'Arabic' : 'English'}. Include date, greeting, 3 body paragraphs, and sign-off.`);
+    document.getElementById('clPreview').textContent = text.trim();
+    document.getElementById('clSection').style.display = 'block';
+  } catch(e) { alert('AI error. Please try again.'); }
+  btn.classList.remove('loading'); thinking.classList.remove('show');
+}
+
+function downloadCoverLetter() {
+  const text = document.getElementById('clPreview').textContent;
+  const name = `${document.getElementById('firstName').value}_${document.getElementById('lastName').value}`.replace(/\s+/g,'_') || 'Cover_Letter';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+  a.download = `${name}_Cover_Letter.txt`;
+  a.click();
+}
+
+// ── Render Resume ─────────────────────────────────────────
+function renderResume() {
+  const fn = document.getElementById('firstName')?.value || '';
+  const ln = document.getElementById('lastName')?.value || '';
+  const name = `${fn} ${ln}`.trim() || 'Your Name';
+  const role = document.getElementById('jobTitle')?.value || 'Your Job Title';
+  const summary = document.getElementById('summary')?.value || '';
+  const email = document.getElementById('email')?.value || '';
+  const phone = document.getElementById('phone')?.value || '';
+  const city = document.getElementById('city')?.value || '';
+  const country = document.getElementById('country')?.value || '';
+  const linkedin = document.getElementById('linkedin')?.value || '';
+  const website = document.getElementById('website')?.value || '';
+  const initial = (fn[0]||'R').toUpperCase();
+  const ac = accentColor;
+  const acLight = ac + '20';
+
+  let html = '';
+
+  if(template === 'modern') {
+    html = `<div class="tpl-modern">
+      <div class="resume-header" style="background:${ac}">
+        <div class="avatar" style="background:rgba(255,255,255,0.2)">${initial}</div>
+        <div class="header-info">
+          <h1>${name}</h1>
+          <p>${role}</p>
+        </div>
+      </div>
+      <div class="contact-bar" style="background:${ac}">
+        ${email?`<span>✉ ${email}</span>`:''}
+        ${phone?`<span>📞 ${phone}</span>`:''}
+        ${city||country?`<span>📍 ${[city,country].filter(Boolean).join(', ')}</span>`:''}
+        ${linkedin?`<span>🔗 ${linkedin}</span>`:''}
+        ${website?`<span>🌐 ${website}</span>`:''}
+      </div>
+      <div class="resume-body">
+        <div class="left-col">
+          ${summary?`<div class="sec-title" style="color:${ac};border-color:${ac}">About</div><p style="font-size:0.78rem;color:#555;line-height:1.6;margin-bottom:16px">${summary}</p>`:''}
+          ${skills.length?`<div class="sec-title" style="color:${ac};border-color:${ac}">${t('skills')}</div>
+            ${skills.map(s=>`<div class="skill-bar"><div class="skill-bar-label" style="font-size:0.75rem"><span>${s}</span></div><div class="skill-bar-bg"><div class="skill-bar-fill" style="width:${70+Math.random()*25}%;background:${ac}"></div></div></div>`).join('')}`:''}
+          ${languages.length?`<div class="sec-title" style="color:${ac};border-color:${ac};margin-top:14px">${t('langLbl')}</div>
+            ${languages.map(l=>`<div class="lang-item"><span style="font-size:0.78rem">${l.lang}</span><div class="lang-dots">${[1,2,3,4,5].map(n=>`<div class="lang-dot ${n<=l.level?'filled':''}" style="background:${n<=l.level?ac:'#ddd'}"></div>`).join('')}</div></div>`).join('')}`:''}
+          ${certs.length?`<div class="sec-title" style="color:${ac};border-color:${ac};margin-top:14px">${t('certLbl')}</div>
+            ${certs.map(c=>`<div style="font-size:0.75rem;margin-bottom:6px"><strong>${c.name}</strong><br><span style="color:#888">${c.issuer} ${c.year}</span></div>`).join('')}`:''}
+        </div>
+        <div class="right-col">
+          ${experiences.length?`<div class="sec-title" style="color:${ac};border-color:${ac}">${t('experience')}</div>
+            ${experiences.map(e=>`<div class="exp-entry">
+              <div class="exp-title">${e.title||'Job Title'}</div>
+              <div class="exp-company" style="color:${ac}">${e.company||'Company'}</div>
+              <div class="exp-date">${e.start||''}${e.start&&(e.current||e.end)?' – ':''}${e.current?t('current'):e.end||''}</div>
+              ${e.desc?`<ul class="exp-points">${e.desc.split('\n').filter(Boolean).map(p=>`<li>${p.replace(/^[•\-\*]\s*/,'')}</li>`).join('')}</ul>`:''}
+            </div>`).join('')}`:''}
+          ${educations.length?`<div class="sec-title" style="color:${ac};border-color:${ac};margin-top:14px">${t('education')}</div>
+            ${educations.map(e=>`<div class="exp-entry">
+              <div class="exp-title">${e.degree||'Degree'}</div>
+              <div class="exp-company" style="color:${ac}">${e.institution||'Institution'}</div>
+              <div class="exp-date">${e.year||''} ${e.grade?'| '+e.grade:''}</div>
+            </div>`).join('')}`:''}
+        </div>
+      </div>
+    </div>`;
+  } else if(template === 'classic') {
+    html = `<div class="tpl-classic">
+      <div class="resume-header">
+        <h1>${name}</h1>
+        <div class="subtitle">${role}</div>
+        <div class="contact-row">
+          ${email?`<span>✉ ${email}</span>`:''}
+          ${phone?`<span>📞 ${phone}</span>`:''}
+          ${city||country?`<span>📍 ${[city,country].filter(Boolean).join(', ')}</span>`:''}
+          ${linkedin?`<span>${linkedin}</span>`:''}
+        </div>
+      </div>
+      <div class="resume-body">
+        ${summary?`<div class="sec-title" style="border-color:${ac};color:${ac}">Professional Summary</div><p style="font-size:0.82rem;color:#444;line-height:1.6">${summary}</p>`:''}
+        ${experiences.length?`<div class="sec-title" style="border-color:${ac};color:${ac}">${t('experience')}</div>
+          ${experiences.map(e=>`<div class="exp-item">
+            <div class="exp-head"><span>${e.title||'Job Title'} — ${e.company||'Company'}</span><span style="font-size:0.78rem;color:#888">${e.start||''}${e.start&&(e.current||e.end)?' – ':''}${e.current?t('current'):e.end||''}</span></div>
+            ${e.desc?`<div class="exp-desc"><ul style="padding-left:16px">${e.desc.split('\n').filter(Boolean).map(p=>`<li>${p.replace(/^[•\-\*]\s*/,'')}</li>`).join('')}</ul></div>`:''}
+          </div>`).join('')}`:''}
+        ${educations.length?`<div class="sec-title" style="border-color:${ac};color:${ac}">${t('education')}</div>
+          ${educations.map(e=>`<div class="exp-item">
+            <div class="exp-head"><span>${e.degree||'Degree'} — ${e.institution||'Institution'}</span><span style="font-size:0.78rem;color:#888">${e.year||''}</span></div>
+            ${e.grade?`<div class="exp-sub">${e.grade}</div>`:''}
+          </div>`).join('')}`:''}
+        ${skills.length?`<div class="sec-title" style="border-color:${ac};color:${ac}">${t('skills')}</div>
+          <div class="skills-wrap">${skills.map(s=>`<span class="skill-pill" style="background:${acLight};color:${ac}">${s}</span>`).join('')}</div>`:''}
+        ${languages.length?`<div class="sec-title" style="border-color:${ac};color:${ac}">${t('langLbl')}</div>
+          <div style="font-size:0.82rem;color:#444">${languages.map(l=>`${l.lang} (${'★'.repeat(l.level)}${'☆'.repeat(5-l.level)})`).join(' &nbsp;|&nbsp; ')}</div>`:''}
+      </div>
+    </div>`;
+  } else {
+    html = `<div class="tpl-creative">
+      <div class="resume-header" style="background:${acLight}">
+        <div class="big-initial" style="background:${ac}">${initial}</div>
+        <div class="header-info">
+          <h1 style="color:${ac}">${name}</h1>
+          <div class="role" style="color:#666">${role}</div>
+          <div class="contact-chips">
+            ${email?`<span class="chip">✉ ${email}</span>`:''}
+            ${phone?`<span class="chip">📞 ${phone}</span>`:''}
+            ${city||country?`<span class="chip">📍 ${[city,country].filter(Boolean).join(', ')}</span>`:''}
+            ${website?`<span class="chip">🌐 ${website}</span>`:''}
+          </div>
+        </div>
+      </div>
+      <div class="resume-body">
+        <div class="left-col">
+          ${summary?`<div class="sec-title" style="color:${ac}">About Me<span></span></div><p style="font-size:0.79rem;color:#555;line-height:1.6;margin-bottom:8px">${summary}</p>`:''}
+          ${experiences.length?`<div class="sec-title" style="color:${ac}">${t('experience')}</div>
+            ${experiences.map(e=>`<div class="exp-entry">
+              <div class="exp-title">${e.title||'Job Title'}</div>
+              <div class="exp-company">${e.company||'Company'} <span style="color:#bbb">|</span> <span style="color:#aaa;font-size:0.72rem">${e.start||''}${e.start&&(e.current||e.end)?' – ':''}${e.current?t('current'):e.end||''}</span></div>
+              ${e.desc?`<ul class="exp-points" style="color:${ac}99">${e.desc.split('\n').filter(Boolean).map(p=>`<li style="color:#555">${p.replace(/^[•\-\*]\s*/,'')}</li>`).join('')}</ul>`:''}
+            </div>`).join('')}`:''}
+          ${educations.length?`<div class="sec-title" style="color:${ac}">${t('education')}</div>
+            ${educations.map(e=>`<div class="exp-entry">
+              <div class="exp-title">${e.degree||'Degree'}</div>
+              <div class="exp-company">${e.institution||'Institution'}</div>
+              <div class="exp-date">${e.year||''} ${e.grade?'| '+e.grade:''}</div>
+            </div>`).join('')}`:''}
+        </div>
+        <div class="right-col">
+          ${skills.length?`<div class="sec-title" style="color:${ac}">${t('skills')}</div>
+            <div class="skills-wrap" style="margin-bottom:12px">${skills.map(s=>`<span class="skill-pill" style="background:${acLight};color:${ac};border:1px solid ${ac}44">${s}</span>`).join('')}</div>`:''}
+          ${languages.length?`<div class="sec-title" style="color:${ac}">${t('langLbl')}</div>
+            ${languages.map(l=>`<div class="lang-item" style="color:${ac}"><span style="color:#333;font-size:0.78rem">${l.lang}</span><div class="lang-dots">${[1,2,3,4,5].map(n=>`<div class="lang-dot ${n<=l.level?'filled':''}" style="background:${n<=l.level?ac:'#ddd'}"></div>`).join('')}</div></div>`).join('')}`:''}
+          ${certs.length?`<div class="sec-title" style="color:${ac};margin-top:12px">${t('certLbl')}</div>
+            ${certs.map(c=>`<div style="font-size:0.75rem;padding:8px;background:${acLight};border-radius:8px;margin-bottom:6px"><strong style="color:${ac}">${c.name}</strong><div style="color:#888">${c.issuer} ${c.year}</div></div>`).join('')}`:''}
+          ${linkedin?`<div class="sec-title" style="color:${ac};margin-top:12px">Links</div><div style="font-size:0.75rem;color:#666">${linkedin}</div>${website?`<div style="font-size:0.75rem;color:#666">${website}</div>`:''}`:''}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('resumePreview').innerHTML = html;
+}
+
+// ── Downloads ─────────────────────────────────────────────
+function toggleDlMenu() {
+  document.getElementById('dlMenu').classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  if(!e.target.closest('.dl-wrap')) document.getElementById('dlMenu').classList.remove('open');
+});
+
+function downloadAs(fmt) {
+  document.getElementById('dlMenu').classList.remove('open');
+  const fn = document.getElementById('firstName').value || 'Resume';
+  const ln = document.getElementById('lastName').value || '';
+  const name = `${fn}_${ln}`.replace(/\s+/g,'_');
+  if(fmt==='pdf') dlPDF(name);
+  else if(fmt==='html') dlHTML(name);
+  else if(fmt==='txt') dlTXT(name);
+  else if(fmt==='json') dlJSON(name);
+}
+
+function dlHTML(name) {
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${name} Resume</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>body{margin:0;padding:20px;background:#e8e4dc;display:flex;justify-content:center;font-family:'Outfit',sans-serif;}
+  ${document.querySelector('style').innerHTML}</style></head>
+  <body><div class="resume-wrap" style="max-width:700px;width:100%">${document.getElementById('resumePreview').innerHTML}</div></body></html>`;
+  dl(html, `${name}_Resume.html`, 'text/html');
+}
+
+function dlTXT(name) {
+  const fn = document.getElementById('firstName').value;
+  const ln = document.getElementById('lastName').value;
+  const role = document.getElementById('jobTitle').value;
+  const email = document.getElementById('email').value;
+  const phone = document.getElementById('phone').value;
+  const city = document.getElementById('city').value;
+  const summary = document.getElementById('summary').value;
+  const line = '═'.repeat(50);
+  let txt = `${line}\n${(fn+' '+ln).toUpperCase().trim()}\n${role}\n${line}\n`;
+  if(email) txt+=`Email: ${email}\n`;
+  if(phone) txt+=`Phone: ${phone}\n`;
+  if(city) txt+=`Location: ${city}\n`;
+  txt+=`\n`;
+  if(summary) txt+=`SUMMARY\n${'─'.repeat(30)}\n${summary}\n\n`;
+  if(experiences.length) { txt+=`EXPERIENCE\n${'─'.repeat(30)}\n`; experiences.forEach(e=>{ txt+=`${e.title} at ${e.company}\n${e.start}${e.start?' – ':''}${e.current?'Present':e.end}\n${e.desc}\n\n`; }); }
+  if(educations.length) { txt+=`EDUCATION\n${'─'.repeat(30)}\n`; educations.forEach(e=>{ txt+=`${e.degree} - ${e.institution} (${e.year})\n`; }); txt+='\n'; }
+  if(skills.length) txt+=`SKILLS\n${'─'.repeat(30)}\n${skills.join(', ')}\n\n`;
+  if(languages.length) txt+=`LANGUAGES\n${'─'.repeat(30)}\n${languages.map(l=>`${l.lang} (${'★'.repeat(l.level)})`).join(', ')}\n`;
+  dl(txt, `${name}_Resume.txt`, 'text/plain');
+}
+
+function dlJSON(name) {
+  const data = {
+    personal:{ firstName:document.getElementById('firstName').value, lastName:document.getElementById('lastName').value, jobTitle:document.getElementById('jobTitle').value, email:document.getElementById('email').value, phone:document.getElementById('phone').value, city:document.getElementById('city').value, country:document.getElementById('country').value, linkedin:document.getElementById('linkedin').value, website:document.getElementById('website').value, summary:document.getElementById('summary').value },
+    experiences, educations, skills, languages, certs, template, accentColor
+  };
+  dl(JSON.stringify(data,null,2), `${name}_Resume.json`, 'application/json');
+}
+
+function dlPDF(name) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const fn = document.getElementById('firstName').value || 'Your';
+  const ln = document.getElementById('lastName').value || 'Name';
+  const role = document.getElementById('jobTitle').value || '';
+  const email = document.getElementById('email').value || '';
+  const phone = document.getElementById('phone').value || '';
+  const city = document.getElementById('city').value || '';
+  const country = document.getElementById('country').value || '';
+  const summary = document.getElementById('summary').value || '';
+  const ac = accentColor;
+  const rgb = hexToRgb(ac);
+
+  // Header
+  doc.setFillColor(...rgb);
+  doc.rect(0,0,W,36,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(20);
+  doc.text(`${fn} ${ln}`,12,16);
+  doc.setFontSize(10);
+  doc.setFont('helvetica','normal');
+  doc.text(role,12,24);
+  doc.setFontSize(8);
+  const contacts = [email,phone,[city,country].filter(Boolean).join(', ')].filter(Boolean).join('  |  ');
+  doc.text(contacts,12,31);
+
+  let y = 44;
+  const addSection = (title) => {
+    doc.setFillColor(...rgb);
+    doc.rect(12,y,W-24,0.8,'F');
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...rgb);
+    doc.text(title.toUpperCase(),12,y-1);
+    y+=6;
+    doc.setTextColor(50,50,50);
+  };
+
+  if(summary) {
+    addSection('Professional Summary');
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(80,80,80);
+    const lines = doc.splitTextToSize(summary, W-24);
+    doc.text(lines,12,y);
+    y += lines.length*5+6;
+  }
+
+  if(experiences.length) {
+    addSection(t('experience'));
+    experiences.forEach(e => {
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(9);
+      doc.setTextColor(30,30,30);
+      doc.text(e.title||'Job Title',12,y);
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(8);
+      doc.setTextColor(...rgb);
+      doc.text(e.company||'',12,y+5);
+      doc.setTextColor(120,120,120);
+      doc.text(`${e.start||''}${e.start?' – ':''}${e.current?'Present':e.end||''}`,W-12,y+5,{align:'right'});
+      y+=10;
+      if(e.desc) {
+        doc.setTextColor(70,70,70);
+        e.desc.split('\n').filter(Boolean).forEach(pt => {
+          const clean = pt.replace(/^[•\-\*]\s*/,'');
+          const wrapped = doc.splitTextToSize(`• ${clean}`,W-28);
+          doc.text(wrapped,16,y);
+          y+=wrapped.length*4.5;
+        });
+      }
+      y+=3;
+      if(y>H-30){doc.addPage();y=20;}
+    });
+  }
+
+  if(educations.length) {
+    addSection(t('education'));
+    educations.forEach(e => {
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(9);
+      doc.setTextColor(30,30,30);
+      doc.text(e.degree||'Degree',12,y);
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(8);
+      doc.setTextColor(100,100,100);
+      doc.text(`${e.institution||''}  ${e.year||''}  ${e.grade||''}`,12,y+5);
+      y+=11;
+    });
+  }
+
+  if(skills.length) {
+    addSection(t('skills'));
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(60,60,60);
+    const skillText = skills.join('  •  ');
+    const sl = doc.splitTextToSize(skillText,W-24);
+    doc.text(sl,12,y);
+    y+=sl.length*5+6;
+  }
+
+  if(languages.length) {
+    addSection(t('langLbl'));
+    doc.setFontSize(8.5);
+    languages.forEach(l => {
+      doc.setTextColor(60,60,60);
+      doc.text(`${l.lang}: ${'★'.repeat(l.level)}${'☆'.repeat(5-l.level)}`,12,y);
+      y+=5;
+    });
+  }
+
+  // Footer
+  doc.setFillColor(...rgb);
+  doc.rect(0,H-10,W,10,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(7);
+  doc.text(`Generated by ResumeAI  |  ${email}`,W/2,H-4,{align:'center'});
+
+  doc.save(`${name}_Resume.pdf`);
+}
+
+function hexToRgb(hex) {
+  return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+}
+
+function dl(content, filename, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content],{type}));
+  a.download = filename;
+  a.click();
+}
+
+// ── Init ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  addExperience();
+  addEducation();
+  applyTranslations();
+  renderItems();
+  renderResume();
+});
+</script>
+</body>
+</html>
